@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minecraft Alpha v1.0.16_02 - Overworld, Cave, House & The Chase</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            image-rendering: pixelated;
+        }
+
+        body {
+            background-color: #090a0d;
+            color: #e4e4e7;
+            font-family: 'VT323', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .game-wrapper {
+            width: 95%;
+            max-width: 880px;
+            background-color: #141418;
+            border: 4px solid #3f3f46;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.95);
+            padding: 18px;
+        }
+
+        .top-bar {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 10px;
+            color: #a1a1aa;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #27272a;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .timers-group {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .hb-timer-badge {
+            color: #f87171;
+            background-color: #271215;
+            border: 1px solid #ef4444;
+            padding: 5px 8px;
+        }
+
+        .hb-timer-badge.paused {
+            color: #7dd3fc;
+            background-color: #0f2332;
+            border-color: #38bdf8;
+        }
+
+        .best-timer-badge {
+            color: #fde047;
+            background-color: #262210;
+            border: 1px solid #eab308;
+            padding: 5px 8px;
+        }
+
+        .controls-bar {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .mini-btn {
+            font-family: 'Press Start 2P', cursive;
+            font-size: 9px;
+            padding: 7px 9px;
+            background-color: #1f1f23;
+            color: #d4d4d8;
+            border: 2px solid #52525b;
+            cursor: pointer;
+        }
+
+        .mini-btn:hover {
+            border-color: #ffffff;
+            color: #ffffff;
+        }
+
+        .mini-btn.dl-btn {
+            border-color: #22c55e;
+            color: #86efac;
+        }
+
+        .mini-btn.dl-btn:hover {
+            background-color: #14532d;
+            color: #ffffff;
+        }
+
+        .screen-box {
+            position: relative;
+            width: 100%;
+            height: 450px;
+            border: 3px solid #27272a;
+            background-color: #18181b;
+            overflow: hidden;
+            cursor: none;
+        }
+
+        canvas#worldCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .story-banner {
+            position: absolute;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 92%;
+            background: rgba(10, 10, 14, 0.88);
+            border: 2px solid #3f3f46;
+            padding: 12px 16px;
+            font-size: 23px;
+            line-height: 1.35;
+            color: #f4f4f5;
+            text-shadow: 2px 2px 0 #000;
+            pointer-events: none;
+        }
+
+        .story-banner.danger {
+            border-color: #ef4444;
+            color: #fca5a5;
+        }
+
+        .story-banner.safe {
+            border-color: #38bdf8;
+            color: #bae6fd;
+        }
+
+        .bottom-info {
+            margin-top: 10px;
+            font-size: 19px;
+            color: #71717a;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .shake {
+            animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-3px, 0, 0); }
+            20%, 80% { transform: translate3d(5px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+            40%, 60% { transform: translate3d(6px, 0, 0); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-wrapper" id="gameWrapper">
+        <div class="top-bar">
+            <span>MINECRAFT ALPHA v1.0.16_02</span>
+            <span id="zoneLabel" style="color:#4ade80;">OVERWORLD (BORDERED)</span>
+            <div class="timers-group">
+                <span class="hb-timer-badge" id="hbTimerLabel">HB TIMER: 0.0s</span>
+                <span class="best-timer-badge" id="bestTimerLabel">BEST: 0.0s</span>
+            </div>
+            <div class="controls-bar">
+                <button class="mini-btn" id="soundToggle" onclick="toggleSound()">SOUND: ON</button>
+                <button class="mini-btn" onclick="resetGame()">RESTART (R)</button>
+                <button class="mini-btn dl-btn" onclick="downloadGame()">DOWNLOAD (.HTML)</button>
+            </div>
+        </div>
+
+        <div class="screen-box" id="screenBox">
+            <canvas id="worldCanvas" width="840" height="450"></canvas>
+            <div class="story-banner" id="storyBanner">
+                Singleplayer. Walk inside the small border with WASD / Arrows and enter the cave on the right...
+            </div>
+        </div>
+
+        <div class="bottom-info">
+            <span>MOVE: WASD / ARROWS | RESTART: R</span>
+            <span id="coordsLabel">XYZ: 0 / 64 / 0</span>
+        </div>
+    </div>
+
+    <script>
+        /* ================= AUDIO, WHISPERS & AMBIENT HORROR MUSIC ================= */
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+        let soundEnabled = true;
+        let bgmInterval = null;
+        let whisperInterval = null;
+        let bgmRunning = false;
+        let noteIdx = 0;
+
+        const creepyNotes = [
+            [73.42, 110.00],
+            [69.30, 103.83],
+            [65.41, 98.00],
+            [61.74, 87.31]
+        ];
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new AudioContextClass();
+            }
+            if (audioCtx.state === "suspended") {
+                audioCtx.resume();
+            }
+        }
+
+        function playCreepyPad(freqs) {
+            if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+            const now = audioCtx.currentTime;
+            const duration = 3.2;
+
+            freqs.forEach((f, idx) => {
+                const osc = audioCtx.createOscillator();
+                const filter = audioCtx.createBiquadFilter();
+                const gain = audioCtx.createGain();
+
+                osc.type = idx === 0 ? "triangle" : "sine";
+                osc.frequency.setValueAtTime(f, now);
+                osc.frequency.linearRampToValueAtTime(f * 0.985, now + duration);
+
+                filter.type = "lowpass";
+                filter.frequency.setValueAtTime(250, now);
+
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.04, now + 0.9);
+                gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+                osc.connect(filter);
+                filter.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(now);
+                osc.stop(now + duration + 0.05);
+            });
+        }
+
+        function playWhisper() {
+            if (!soundEnabled || !audioCtx || audioCtx.state !== "running") return;
+            const now = audioCtx.currentTime;
+            const dur = 1.35;
+
+            const bufferSize = Math.floor(audioCtx.sampleRate * dur);
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                const env = Math.sin((i / bufferSize) * Math.PI) * (0.5 + 0.5 * Math.sin(i * 0.0022));
+                data[i] = (Math.random() * 2 - 1) * env;
+            }
+
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+
+            const f1 = audioCtx.createBiquadFilter();
+            f1.type = "bandpass";
+            f1.frequency.setValueAtTime(750 + Math.random() * 350, now);
+            f1.frequency.linearRampToValueAtTime(520, now + dur);
+            f1.Q.value = 6.5;
+
+            const f2 = audioCtx.createBiquadFilter();
+            f2.type = "bandpass";
+            f2.frequency.setValueAtTime(1650 + Math.random() * 400, now);
+            f2.Q.value = 8;
+
+            const gain = audioCtx.createGain();
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.16, now + 0.25);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+            noise.connect(f1);
+            noise.connect(f2);
+            f1.connect(gain);
+            f2.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            noise.start(now);
+        }
+
+        function startHorrorAudio() {
+            if (!soundEnabled || bgmRunning) return;
+            initAudio();
+            bgmRunning = true;
+
+            playCreepyPad(creepyNotes[noteIdx % creepyNotes.length]);
+            noteIdx++;
+            playWhisper();
+
+            bgmInterval = setInterval(() => {
+                if (!soundEnabled) return;
+                playCreepyPad(creepyNotes[noteIdx % creepyNotes.length]);
+                noteIdx++;
+            }, 3000);
+
+            whisperInterval = setInterval(() => {
+                if (!soundEnabled) return;
+                if (gameState.inCave || gameState.chasing) {
+                    playWhisper();
+                }
+            }, 4200);
+        }
+
+        function stopHorrorAudio() {
+            bgmRunning = false;
+            if (bgmInterval) {
+                clearInterval(bgmInterval);
+                bgmInterval = null;
+            }
+            if (whisperInterval) {
+                clearInterval(whisperInterval);
+                whisperInterval = null;
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById("soundToggle").innerText = soundEnabled ? "SOUND: ON" : "SOUND: OFF";
+            if (soundEnabled) {
+                if (gameState.inCave || gameState.chasing) startHorrorAudio();
+                playSfx("step_grass");
+            } else {
+                stopHorrorAudio();
+            }
+        }
+
+        function playSfx(type) {
+            if (!soundEnabled) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+
+            if (type === "step_grass") {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.exponentialRampToValueAtTime(80, now + 0.08);
+                gain.gain.setValueAtTime(0.07, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.08);
+            } else if (type === "step_stone") {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = "triangle";
+                osc.frequency.setValueAtTime(135, now);
+                osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.11);
+            } else if (type === "cave_rumble") {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = "sawtooth";
+                osc.frequency.setValueAtTime(75, now);
+                osc.frequency.linearRampToValueAtTime(30, now + 1.7);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 1.7);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 1.7);
+            } else if (type === "herobrine_sting") {
+                [110, 155.56].forEach(freq => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = "sawtooth";
+                    osc.frequency.setValueAtTime(freq, now);
+                    osc.frequency.linearRampToValueAtTime(freq * 0.75, now + 1.5);
+                    gain.gain.setValueAtTime(0.12, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 1.5);
+                });
+            } else if (type === "glitch") {
+                const bufferSize = audioCtx.sampleRate * 0.65;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.25));
+                }
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                const gain = audioCtx.createGain();
+                gain.gain.setValueAtTime(0.24, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+                noise.connect(gain);
+                gain.connect(audioCtx.destination);
+                noise.start(now);
+            }
+        }
+
+        /* ================= WORLD, HOUSE, ORES, CHASE & BEST TIME ================= */
+        const canvas = document.getElementById("worldCanvas");
+        const ctx = canvas.getContext("2d");
+        const storyBanner = document.getElementById("storyBanner");
+        const zoneLabel = document.getElementById("zoneLabel");
+        const hbTimerLabel = document.getElementById("hbTimerLabel");
+        const bestTimerLabel = document.getElementById("bestTimerLabel");
+        const coordsLabel = document.getElementById("coordsLabel");
+        const gameWrapper = document.getElementById("gameWrapper");
+
+        const BEST_STORAGE_KEY = "mc_alpha_hb_best_time_v1";
+        let bestTime = parseFloat(localStorage.getItem(BEST_STORAGE_KEY)) || 0;
+
+        function refreshBestUI() {
+            bestTimerLabel.innerText = `BEST: ${bestTime.toFixed(1)}s`;
+        }
+        refreshBestUI();
+
+        const keys = {};
+        let lastStepTime = 0;
+        let lastFrameTime = performance.now();
+        let animTick = 0;
+
+        const OVERWORLD_BORDER = { x: 115, y: 55, w: 610, h: 315 };
+        const CAVE_ENTRANCE = { x: 575, y: 155, w: 72, h: 82 };
+
+        const HOUSE_BOUNDS = { x: 165, y: 78, w: 112, h: 86 };
+
+        const CAVE_BORDER = { x: 100, y: 105, w: 640, h: 205 };
+        const CAVE_EXIT = { x: 100, y: 165, w: 30, h: 82 };
+
+        const trees = [
+            { x: 335, y: 88 },
+            { x: 345, y: 265 },
+            { x: 455, y: 95 },
+            { x: 245, y: 235 },
+            { x: 485, y: 250 }
+        ];
+
+        const caveOres = [
+            { x: 170, y: 112, type: "coal" },
+            { x: 204, y: 112, type: "coal" },
+            { x: 285, y: 282, type: "iron" },
+            { x: 318, y: 282, type: "iron" },
+            { x: 385, y: 112, type: "gold" },
+            { x: 500, y: 282, type: "redstone" },
+            { x: 534, y: 282, type: "redstone" },
+            { x: 600, y: 112, type: "redstone" }
+        ];
+
+        let gameState = {};
+
+        function isInsideHouse(p) {
+            const cx = p.x + p.size / 2;
+            const cy = p.y + p.size / 2;
+            return (
+                cx > HOUSE_BOUNDS.x + 8 &&
+                cx < HOUSE_BOUNDS.x + HOUSE_BOUNDS.w - 8 &&
+                cy > HOUSE_BOUNDS.y + 12 &&
+                cy < HOUSE_BOUNDS.y + HOUSE_BOUNDS.h - 6
+            );
+        }
+
+        function resetGame() {
+            stopHorrorAudio();
+            gameState = {
+                inCave: false,
+                escapedCave: false,
+                leaflessTrees: false,
+                chasing: false,
+                insideHouse: false,
+                hbSurvivalTime: 0,
+                beatBestThisRun: false,
+                player: { x: 210, y: 185, size: 22, speed: 3.6 },
+                herobrine: { x: 655, y: 195, size: 24, speed: 2.35, active: false },
+                stage: 0,
+                torchAlive: true,
+                caught: false
+            };
+            hbTimerLabel.classList.remove("paused");
+            hbTimerLabel.innerText = "HB TIMER: 0.0s";
+            zoneLabel.innerText = "OVERWORLD (BORDERED)";
+            zoneLabel.style.color = "#4ade80";
+            storyBanner.classList.remove("danger", "safe");
+            storyBanner.innerText = "Singleplayer. Walk inside the small border with WASD / Arrows and enter the cave on the right...";
+        }
+        resetGame();
+
+        function triggerShake() {
+            gameWrapper.classList.remove("shake");
+            void gameWrapper.offsetWidth;
+            gameWrapper.classList.add("shake");
+        }
+
+        window.addEventListener("keydown", (e) => {
+            const k = e.key.toLowerCase();
+            if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+                e.preventDefault();
+                keys[k] = true;
+            } else if (k === "r") {
+                resetGame();
+            }
+        });
+
+        window.addEventListener("keyup", (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+        function update(dt) {
+            animTick++;
+            const p = gameState.player;
+            const hb = gameState.herobrine;
+            let dx = 0;
+            let dy = 0;
+
+            if (!gameState.caught) {
+                if (keys["w"] || keys["arrowup"]) dy -= p.speed;
+                if (keys["s"] || keys["arrowdown"]) dy += p.speed;
+                if (keys["a"] || keys["arrowleft"]) dx -= p.speed;
+                if (keys["d"] || keys["arrowright"]) dx += p.speed;
+            }
+
+            if (dx !== 0 || dy !== 0) {
+                p.x += dx;
+                p.y += dy;
+
+                const b = gameState.inCave ? CAVE_BORDER : OVERWORLD_BORDER;
+                p.x = Math.max(b.x + 6, Math.min(b.x + b.w - p.size - 6, p.x));
+                p.y = Math.max(b.y + 6, Math.min(b.y + b.h - p.size - 6, p.y));
+
+                const now = Date.now();
+                if (now - lastStepTime > 250) {
+                    lastStepTime = now;
+                    playSfx(gameState.inCave ? "step_stone" : "step_grass");
+                }
+            }
+
+            // Track entering / leaving the wooden house in Overworld
+            if (!gameState.inCave && !gameState.caught) {
+                const nowInHouse = isInsideHouse(p);
+                if (nowInHouse && !gameState.insideHouse) {
+                    gameState.insideHouse = true;
+                    storyBanner.classList.remove("danger");
+                    storyBanner.classList.add("safe");
+                    storyBanner.innerText = "Inside the house: HB Timer is PAUSED and he waits outside.";
+                } else if (!nowInHouse && gameState.insideHouse) {
+                    gameState.insideHouse = false;
+                    storyBanner.classList.remove("safe");
+                    if (hb.active) {
+                        storyBanner.classList.add("danger");
+                        storyBanner.innerText = "You stepped out of the house! HB Timer resumed and he is coming!";
+                    }
+                }
+            }
+
+            // Timer only ticks while chasing, not caught, and NOT inside the house
+            if (hb.active && !gameState.caught && !gameState.insideHouse) {
+                gameState.hbSurvivalTime += dt;
+                hbTimerLabel.classList.remove("paused");
+                hbTimerLabel.innerText = `HB TIMER: ${gameState.hbSurvivalTime.toFixed(1)}s`;
+
+                if (gameState.hbSurvivalTime > bestTime) {
+                    bestTime = gameState.hbSurvivalTime;
+                    gameState.beatBestThisRun = true;
+                    localStorage.setItem(BEST_STORAGE_KEY, bestTime.toFixed(2));
+                    refreshBestUI();
+                }
+            } else if (hb.active && gameState.insideHouse && !gameState.caught) {
+                hbTimerLabel.classList.add("paused");
+                hbTimerLabel.innerText = `HB TIMER: ${gameState.hbSurvivalTime.toFixed(1)}s [PAUSED]`;
+            }
+
+            if (!gameState.inCave && !gameState.escapedCave) {
+                if (
+                    p.x + p.size > CAVE_ENTRANCE.x + 14 &&
+                    p.y + p.size > CAVE_ENTRANCE.y &&
+                    p.y < CAVE_ENTRANCE.y + CAVE_ENTRANCE.h
+                ) {
+                    gameState.inCave = true;
+                    gameState.insideHouse = false;
+                    gameState.stage = 1;
+                    p.x = CAVE_BORDER.x + 55;
+                    p.y = CAVE_BORDER.y + CAVE_BORDER.h / 2 - p.size / 2;
+
+                    zoneLabel.innerText = "DEEP CAVE (Y: 18)";
+                    zoneLabel.style.color = "#f59e0b";
+                    storyBanner.classList.remove("safe", "danger");
+                    storyBanner.innerText = "You entered the cave. Coal, iron, gold, and redstone shine on the walls. Whispers echo...";
+                    startHorrorAudio();
+                    playSfx("cave_rumble");
+                    triggerShake();
+                }
+            }
+
+            if (gameState.inCave && !gameState.caught) {
+                if (gameState.stage === 1 && p.x > 265) {
+                    gameState.stage = 2;
+                    storyBanner.innerText = "Faint whispers echo through the stone tunnel... Keep moving right or watch your back.";
+                    playWhisper();
+                } else if (gameState.stage === 2 && p.x > 425) {
+                    gameState.stage = 3;
+                    gameState.torchAlive = false;
+                    gameState.chasing = true;
+                    gameState.hbSurvivalTime = 0;
+                    hb.active = true;
+                    hb.x = CAVE_BORDER.x + CAVE_BORDER.w - 60;
+                    hb.y = p.y;
+
+                    zoneLabel.innerText = "RUN! HE IS CHASING YOU!";
+                    zoneLabel.style.color = "#ef4444";
+                    storyBanner.classList.add("danger");
+                    storyBanner.innerText = "HEROBRINE APPEARED! RUN LEFT TO THE CAVE EXIT BEFORE HE CATCHES YOU!";
+                    playSfx("herobrine_sting");
+                    playWhisper();
+                    triggerShake();
+                }
+
+                if (
+                    gameState.chasing &&
+                    p.x <= CAVE_EXIT.x + CAVE_EXIT.w &&
+                    p.y + p.size > CAVE_EXIT.y &&
+                    p.y < CAVE_EXIT.y + CAVE_EXIT.h
+                ) {
+                    gameState.inCave = false;
+                    gameState.escapedCave = true;
+                    gameState.leaflessTrees = true;
+
+                    p.x = CAVE_ENTRANCE.x - 45;
+                    p.y = CAVE_ENTRANCE.y + 30;
+
+                    hb.x = CAVE_ENTRANCE.x - 6;
+                    hb.y = CAVE_ENTRANCE.y + 30;
+                    hb.speed = 2.55;
+
+                    zoneLabel.innerText = "CORRUPTED OVERWORLD";
+                    zoneLabel.style.color = "#ef4444";
+                    storyBanner.innerText = "You escaped the cave—but ALL THE LEAVES ON THE TREES ARE GONE! Run to the wooden house!";
+                    playSfx("herobrine_sting");
+                    playWhisper();
+                    triggerShake();
+                }
+            }
+
+            if (hb.active && !gameState.caught && !gameState.insideHouse) {
+                const angle = Math.atan2(p.y - hb.y, p.x - hb.x);
+                hb.x += Math.cos(angle) * hb.speed;
+                hb.y += Math.sin(angle) * hb.speed;
+
+                const dist = Math.hypot(p.x - hb.x, p.y - hb.y);
+                if (dist < 18) {
+                    gameState.caught = true;
+                    gameState.chasing = false;
+                    const finalSec = gameState.hbSurvivalTime.toFixed(1);
+                    const bestTag = gameState.beatBestThisRun ? " [NEW BEST!]" : "";
+                    zoneLabel.innerText = "CONNECTION LOST";
+                    hbTimerLabel.classList.remove("paused");
+                    storyBanner.classList.remove("safe");
+                    storyBanner.classList.add("danger");
+                    storyBanner.innerText = `<Herobrine> Found you. Survived: ${finalSec}s${bestTag}   [Press R to Play Again]`;
+                    playSfx("glitch");
+                    triggerShake();
+                }
+            }
+
+            const worldX = Math.round((p.x - 210) / 10);
+            const worldY = gameState.inCave ? 18 : 64;
+            const worldZ = Math.round((p.y - 185) / 10);
+            coordsLabel.innerText = `XYZ: ${worldX} / ${worldY} / ${worldZ}`;
+        }
+
+        function drawHouse(hBox) {
+            ctx.fillStyle = "#78350f";
+            ctx.fillRect(hBox.x, hBox.y, hBox.w, hBox.h);
+
+            ctx.fillStyle = "#652b0c";
+            for (let py = hBox.y + 12; py < hBox.y + hBox.h; py += 14) {
+                ctx.fillRect(hBox.x + 4, py, hBox.w - 8, 2);
+            }
+
+            ctx.fillStyle = "#92400e";
+            ctx.fillRect(hBox.x, hBox.y, hBox.w, 10);
+            ctx.fillRect(hBox.x, hBox.y, 10, hBox.h);
+            ctx.fillRect(hBox.x + hBox.w - 10, hBox.y, 10, hBox.h);
+
+            const doorW = 24;
+            const doorX = hBox.x + hBox.w / 2 - doorW / 2;
+            ctx.fillRect(hBox.x, hBox.y + hBox.h - 10, doorX - hBox.x, 10);
+            ctx.fillRect(doorX + doorW, hBox.y + hBox.h - 10, hBox.x + hBox.w - (doorX + doorW), 10);
+
+            ctx.fillStyle = "#fef08a";
+            ctx.fillRect(hBox.x + 22, hBox.y + 2, 16, 6);
+            ctx.fillRect(hBox.x + hBox.w - 38, hBox.y + 2, 16, 6);
+
+            ctx.fillStyle = "#fde68a";
+            ctx.font = "9px 'Press Start 2P', monospace";
+            ctx.fillText("HOUSE", hBox.x + 28, hBox.y - 6);
+        }
+
+        function drawWorldBorder(b) {
+            const pulse = 0.7 + Math.sin(animTick * 0.08) * 0.25;
+            ctx.strokeStyle = (gameState.inCave || gameState.leaflessTrees)
+                ? `rgba(239, 68, 68, ${pulse})`
+                : `rgba(56, 189, 248, ${pulse})`;
+            ctx.lineWidth = 4;
+            ctx.setLineDash([14, 8]);
+            ctx.lineDashOffset = -animTick * 0.6;
+            ctx.strokeRect(b.x, b.y, b.w, b.h);
+            ctx.setLineDash([]);
+        }
+
+        function drawPlayer(p) {
+            ctx.fillStyle = "#291d18";
+            ctx.fillRect(p.x, p.y, p.size, 7);
+
+            ctx.fillStyle = "#c68b63";
+            ctx.fillRect(p.x, p.y + 7, p.size, 8);
+
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(p.x + 4, p.y + 9, 4, 3);
+            ctx.fillRect(p.x + 14, p.y + 9, 4, 3);
+
+            ctx.fillStyle = "#3b28cc";
+            ctx.fillRect(p.x + 6, p.y + 9, 2, 3);
+            ctx.fillRect(p.x + 14, p.y + 9, 2, 3);
+
+            ctx.fillStyle = "#06b6d4";
+            ctx.fillRect(p.x + 3, p.y + 15, p.size - 6, 7);
+        }
+
+        function drawHerobrine(hb) {
+            if (!hb.active) return;
+
+            ctx.fillStyle = "#1f1612";
+            ctx.fillRect(hb.x, hb.y, hb.size, 7);
+
+            ctx.fillStyle = "#9c6b4e";
+            ctx.fillRect(hb.x, hb.y + 7, hb.size, 9);
+
+            ctx.shadowColor = "#ffffff";
+            ctx.shadowBlur = 16;
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(hb.x + 4, hb.y + 9, 5, 3);
+            ctx.fillRect(hb.x + 15, hb.y + 9, 5, 3);
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = "#0e7490";
+            ctx.fillRect(hb.x + 2, hb.y + 16, hb.size - 4, 8);
+        }
+
+        function drawOverworld() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const corrupted = gameState.leaflessTrees;
+
+            ctx.fillStyle = corrupted ? "#141216" : "#16201a";
+            ctx.fillRect(0, 0, w, h);
+
+            const b = OVERWORLD_BORDER;
+            ctx.fillStyle = corrupted ? "#363d2d" : "#3f7d20";
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+
+            ctx.fillStyle = corrupted ? "#292f22" : "#356b1b";
+            for (let gx = b.x + 14; gx < b.x + b.w - 20; gx += 38) {
+                for (let gy = b.y + 14; gy < b.y + b.h - 20; gy += 38) {
+                    ctx.fillRect(gx, gy, 16, 16);
+                }
+            }
+
+            drawHouse(HOUSE_BOUNDS);
+
+            ctx.fillStyle = "#52525b";
+            ctx.fillRect(CAVE_ENTRANCE.x - 14, CAVE_ENTRANCE.y - 18, CAVE_ENTRANCE.w + 28, CAVE_ENTRANCE.h + 36);
+            ctx.fillStyle = "#3f3f46";
+            ctx.fillRect(CAVE_ENTRANCE.x - 6, CAVE_ENTRANCE.y - 10, CAVE_ENTRANCE.w + 12, CAVE_ENTRANCE.h + 20);
+
+            ctx.fillStyle = "#09090b";
+            ctx.fillRect(CAVE_ENTRANCE.x, CAVE_ENTRANCE.y, CAVE_ENTRANCE.w, CAVE_ENTRANCE.h);
+
+            trees.forEach(t => {
+                if (!corrupted) {
+                    ctx.fillStyle = "#14532d";
+                    ctx.fillRect(t.x - 16, t.y - 16, 42, 42);
+                    ctx.fillStyle = "#166534";
+                    ctx.fillRect(t.x - 10, t.y - 10, 30, 30);
+                    ctx.fillStyle = "#78350f";
+                    ctx.fillRect(t.x + 1, t.y + 22, 8, 12);
+                } else {
+                    ctx.fillStyle = "#5c2d16";
+                    ctx.fillRect(t.x, t.y - 4, 10, 36);
+                    ctx.fillStyle = "#451a03";
+                    ctx.fillRect(t.x - 8, t.y + 4, 8, 5);
+                    ctx.fillRect(t.x + 10, t.y + 10, 9, 5);
+                }
+            });
+
+            drawPlayer(gameState.player);
+            drawHerobrine(gameState.herobrine);
+            drawWorldBorder(b);
+        }
+
+        function drawCave() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const b = CAVE_BORDER;
+            const p = gameState.player;
+
+            ctx.fillStyle = "#0e0e13";
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.fillStyle = "#27272a";
+            ctx.fillRect(b.x, b.y, b.w, b.h);
+
+            ctx.strokeStyle = "#18181b";
+            ctx.lineWidth = 2;
+            for (let sx = b.x; sx < b.x + b.w; sx += 28) {
+                for (let sy = b.y; sy < b.y + b.h; sy += 28) {
+                    ctx.strokeRect(sx, sy, 28, 28);
+                }
+            }
+
+            caveOres.forEach(ore => {
+                ctx.fillStyle = "#3f3f46";
+                ctx.fillRect(ore.x, ore.y, 20, 20);
+
+                if (ore.type === "coal") ctx.fillStyle = "#09090b";
+                else if (ore.type === "iron") ctx.fillStyle = "#e7cba9";
+                else if (ore.type === "gold") ctx.fillStyle = "#facc15";
+                else if (ore.type === "redstone") ctx.fillStyle = "#ef4444";
+
+                ctx.fillRect(ore.x + 3, ore.y + 4, 5, 4);
+                ctx.fillRect(ore.x + 11, ore.y + 6, 5, 5);
+                ctx.fillRect(ore.x + 6, ore.y + 12, 6, 4);
+            });
+
+            if (gameState.chasing) {
+                ctx.fillStyle = "rgba(74, 222, 128, 0.25)";
+                ctx.fillRect(CAVE_EXIT.x, CAVE_EXIT.y, CAVE_EXIT.w, CAVE_EXIT.h);
+                ctx.strokeStyle = "#4ade80";
+                ctx.lineWidth = 2;
+                ctx.strokeRect(CAVE_EXIT.x, CAVE_EXIT.y, CAVE_EXIT.w, CAVE_EXIT.h);
+
+                ctx.fillStyle = "#86efac";
+                ctx.font = "10px 'Press Start 2P', monospace";
+                ctx.fillText("EXIT", CAVE_EXIT.x + 36, CAVE_EXIT.y + 45);
+            }
+
+            if (gameState.torchAlive) {
+                const flicker = Math.sin(animTick * 0.2) * 8;
+                const glow = ctx.createRadialGradient(
+                    p.x + p.size / 2,
+                    p.y + p.size / 2,
+                    10,
+                    p.x + p.size / 2,
+                    p.y + p.size / 2,
+                    200 + flicker
+                );
+                glow.addColorStop(0, "rgba(255, 190, 60, 0.28)");
+                glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+                ctx.fillStyle = glow;
+                ctx.fillRect(b.x, b.y, b.w, b.h);
+            }
+
+            drawPlayer(p);
+            drawHerobrine(gameState.herobrine);
+            drawWorldBorder(b);
+        }
+
+        function gameLoop(now) {
+            const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+
+            update(dt);
+            if (gameState.inCave) {
+                drawCave();
+            } else {
+                drawOverworld();
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        function downloadGame() {
+            const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "Minecraft_Alpha_Herobrine_Chase.html";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>
